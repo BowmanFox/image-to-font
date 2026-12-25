@@ -23,7 +23,7 @@ Your image is processed in the browser and isn't uploaded.
 
 1. Evens out shadows, then separates ink from paper with an automatic threshold.
 2. Finds connected shapes, follows faint stroke ends, groups shapes into rows, and joins dots to the stem they sit over.
-   If letters touch, it tries the possible cuts and keeps the set that best matches the expected alphabet.
+   If letters touch, it reads each row as a chain of pieces and keeps the cuts that best match the expected alphabet, at any letter width.
 3. Traces outlines with marching squares, detects corners, and fits Bézier curves.
 4. Sets size, baseline and spacing from the letters, then writes the font with opentype.js.
 
