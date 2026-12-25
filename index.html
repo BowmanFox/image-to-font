@@ -81,9 +81,9 @@ output{float:right;font-weight:400;color:var(--mute)}
 <script src="https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.min.js"></script>
 <script>
 {
-const $=i=>document.getElementById(i),UP='ABCDEFGHIJKLMNOPQRSTUVWXYZ',LO=UP.toLowerCase(),DI='0123456789',PU='.,!?\'"-:;()&@#$%*+=/';
+const $=i=>document.getElementById(i),UP='ABCDEFGHIJKLMNOPQRSTUVWXYZ',LO=UP.toLowerCase(),DI='0123456789',D1='1234567890',PU='.,!?\'"-:;()&@#$%*+=/';
 const AA=[...UP].map(c=>c+c.toLowerCase()).join('');
-const SETS=[['A–Z',UP],['a–z',LO],['A–Z, 0–9',UP+DI],['A–Z, a–z',UP+LO],['Aa Bb Cc…',AA],['A–Z, a–z, 0–9',UP+LO+DI],['Aa Bb Cc…, 0–9',AA+DI],['A–Z, a–z, 0–9, punctuation',UP+LO+DI+PU],['A–Z, 0–9, punctuation',UP+DI+PU]];
+const SETS=[['A–Z',UP],['a–z',LO],['A–Z, 0–9',UP+DI],['A–Z, a–z',UP+LO],['Aa Bb Cc…',AA],['A–Z, a–z, 0–9',UP+LO+DI],['Aa Bb Cc…, 0–9',AA+DI],['A–Z, a–z, 0–9, punctuation',UP+LO+DI+PU],['A–Z, 0–9, punctuation',UP+DI+PU],['A–Z, a–z, 1–9 then 0',UP+LO+D1],['Aa Bb Cc…, 1–9 then 0',AA+D1],['A–Z, 1–9 then 0',UP+D1]];
 $('preset').innerHTML+=SETS.map((s,i)=>`<option value="${i}">${s[0]}</option>`).join('');
 let tip='',W=0,H=0,base=null,gray=null,T=128,auto=128,glyphs=[],order=[],sel=-1,hist=[],font=null,dls=null,own=false,seq=0,url='';
 const med=a=>{a=[...a].sort((x,y)=>x-y);return a.length?a[a.length>>1]:0};
@@ -91,8 +91,8 @@ const say=t=>$('msg').textContent=t;
 
 /* ---------- 1. picture to clean greyscale: ink dark, paper 255 ---------- */
 function prepare(img,iw,ih){
-  const k=Math.min(1,2600/Math.max(iw,ih));W=Math.max(1,Math.round(iw*k));H=Math.max(1,Math.round(ih*k));
-  const c=$('cv');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,W,H);
+  const big=Math.max(iw,ih),k=big<1500?Math.min(4,2600/big):Math.min(1,2600/big); /* enlarge small pictures so thin strokes survive */ W=Math.max(1,Math.round(iw*k));H=Math.max(1,Math.round(ih*k));
+  const c=$('cv');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(img,0,0,W,H);
   const d=x.getImageData(0,0,W,H).data,n=W*H,g=new Uint8Array(n);let clear=0;
   for(let i=0;i<n;i++)if(d[i*4+3]<20)clear++;
   if(clear>n*.05)for(let i=0;i<n;i++)g[i]=255-d[i*4+3];           // see-through background: opacity is the ink
@@ -273,7 +273,10 @@ const SEG=[0,'BL','RB','RL','TR','TR BL','TB','TL','LT','BT','LT RB','RT','LR','
 function loops(g,sm){
   const P=3,w=g.w+2*P,h=g.h+2*P;let f=new Float32Array(w*h);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){const gx=x-P,gy=y-P,X=g.x+gx,Y=g.y+gy,inn=gx>=0&&gy>=0&&gx<g.w&&gy<g.h&&g.m[gy*g.w+gx];let v=X<0||Y<0||X>=W||Y>=H?-60:T-gray[Y*W+X];f[y*w+x]=inn?Math.max(v,.5):v>=0?-20:Math.min(v,-.5)}
+  const raw=f.slice();
   for(let k=0;k<sm;k++){for(const [s,o] of [[1,1],[w,w]]){const q=f.slice();for(let i=o;i<f.length-o;i++)q[i]=(f[i-s]+2*f[i]+f[i+s])/4;f=q}}
+  if(sm){const o=raw,keep=(sg)=>{const far=[];for(let y=2;y<h-2;y++)for(let x=2;x<w-2;x++){const i=y*w+x;if(o[i]*sg<=0||f[i]*sg>0)continue;let near=false;for(let b=-1;b<2&&!near;b++)for(let a=-1;a<2;a++)if(f[i+b*w+a]*sg>0){near=true;break}if(!near)far.push(i)}
+      for(const i of far)for(let b=-2;b<3;b++)for(let a=-2;a<3;a++){const j=i+b*w+a;if(j>=0&&j<f.length&&o[j]*sg>0&&f[j]*sg<=0)f[j]=o[j]}};keep(1)}
   const next=new Map(),pt=new Map(),at=(x,y)=>f[y*w+x];
   const E={T:(x,y)=>[2*(y*w+x),x,y,x+1,y],B:(x,y)=>[2*((y+1)*w+x),x,y+1,x+1,y+1],L:(x,y)=>[2*(y*w+x)+1,x,y,x,y+1],R:(x,y)=>[2*(y*w+x+1)+1,x+1,y,x+1,y+1]};
   const reg=e=>{if(!pt.has(e[0])){const a=at(e[1],e[2]),b=at(e[3],e[4]),t=a/(a-b);pt.set(e[0],[e[1]+(e[3]-e[1])*t-P+.5+g.x,e[2]+(e[4]-e[2])*t-P+.5+g.y])}return e[0]};
@@ -323,9 +326,9 @@ function build(){
     lines[r]=x=>med(v.map(p=>p[1]-s*p[0]))+s*x}
   const sm=+$('smooth').value,sp=+$('space').value,made=new Map(),list=[];let hi=750,lo=-200;
   for(const {g,c} of use){if(made.has(c)||!c.trim()||c==NONE)continue;const by=lines[g.row](g.x+g.w/2);
-    const key=[T,sm,cap.toFixed(2)].join();if(g.key!==key){g.curves=loops(g,sm).map(l=>outline(l,cap,sm));g.key=key;
-      const reach=[0,0];let cnt=0;for(let y=0;y<g.h;y++){let a=-1,b=-1;for(let x=0;x<g.w;x++)if(g.m[y*g.w+x]){if(a<0)a=x;b=x}const lim=cap*.3;cnt++;reach[0]+=a<0?lim:Math.min(a,lim);reach[1]+=b<0?lim:Math.min(g.w-1-b,lim)}g.air=reach.map(v=>v/cnt)}
-    const lb=Math.max(-60,sp-g.air[0]*k*.4)+g.dl,rb=Math.max(-60,sp-g.air[1]*k*.4)+g.dr,X=v=>Math.round((v-g.x)*k+lb),Y=v=>Math.round((by-v)*k+g.dy),path=new opentype.Path();
+    const key=[T,sm,cap.toFixed(2),by.toFixed(1)].join();if(g.key!==key){g.curves=loops(g,sm).map(l=>outline(l,cap,sm));g.key=key;
+      const reach=[0,0],rows=[];let cnt=0,bl=g.w,bh=-1;const stop=Math.max(g.h*.3,Math.min(g.h,by-g.y-cap*.03));for(let y=0;y<g.h;y++){let a=-1,b=-1;for(let x=0;x<g.w;x++)if(g.m[y*g.w+x]){if(a<0)a=x;b=x}if(y<stop){rows.push([a,b]);if(a>=0){bl=Math.min(bl,a);bh=Math.max(bh,b)}}}if(bh<0){bl=0;bh=g.w-1}g.tail=[bl,g.w-1-bh];for(let[a,b]of rows){if(a>=0){a-=bl;b+=g.w-1-bh}const lim=cap*.3;cnt++;reach[0]+=a<0?lim:Math.min(a,lim);reach[1]+=b<0?lim:Math.min(g.w-1-b,lim)}g.air=reach.map(v=>v/cnt)}
+    const lb=Math.max(-60,sp-g.air[0]*k*.4)-g.tail[0]*k*.85+g.dl,rb=Math.max(-60,sp-g.air[1]*k*.4)-g.tail[1]*k*.85+g.dr,X=v=>Math.round((v-g.x)*k+lb),Y=v=>Math.round((by-v)*k+g.dy),path=new opentype.Path();
     for(const l of g.curves){if(!l.length)continue;path.moveTo(X(l[0][0][0]),Y(l[0][0][1]));for(const s of l)s.length==2?path.lineTo(X(s[1][0]),Y(s[1][1])):path.curveTo(X(s[1][0]),Y(s[1][1]),X(s[2][0]),Y(s[2][1]),X(s[3][0]),Y(s[3][1]));path.close()}
     hi=Math.max(hi,Math.ceil(Y(g.y))+10);lo=Math.min(lo,Math.floor(Y(g.y+g.h))-10);
     const u=c.codePointAt(0),o=new opentype.Glyph({name:'uni'+u.toString(16).toUpperCase().padStart(4,'0'),unicode:u,advanceWidth:Math.max(20,Math.round(g.w*k+lb+rb)),path});made.set(c,o);list.push(o)}
@@ -357,7 +360,9 @@ let tm;const later=(f,ms=120)=>{clearTimeout(tm);tm=setTimeout(f,ms)};
 const all=()=>{draw();later(build,30)};
 const keep=()=>{hist.push({glyphs,order:[...order],ink:inkWas,speck:speckWas});if(hist.length>60)hist.shift()};
 let inkWas='0',speckWas='2';
-function start(img,w,h,lbl,mine){prepare(img,w,h);hist=[];sel=-1;$('ink').value=0;$('speck').value=2;inkWas='0';speckWas='2';own=mine;$('src').textContent=lbl;find();guess();const was={glyphs,order:[...order],ink:'0',speck:'2'},fx=align(SETS.filter(v=>!v[1].includes('&')).map(v=>[...v[1]]));if(fx>0){hist.push(was);tip=FIXED(fx)}else tip='';all();if(!glyphs.length)say('No letters found. Move Ink darkness to the right, or try a sharper image.')}
+// typeset samples are tight, practice sheets are spread out: take the spacing from the picture, within reason
+function pace(){if(glyphs.length<8)return 70;measure();const gaps=[];glyphs.forEach((g,i)=>{const b=glyphs[i+1];if(b&&b.row==g.row)gaps.push(b.x-g.x-g.w)});return Math.round(Math.max(36,Math.min(70,med(gaps)/MT.cap*350+28)))}
+function start(img,w,h,lbl,mine){prepare(img,w,h);hist=[];sel=-1;$('ink').value=0;$('speck').value=2;inkWas='0';speckWas='2';own=mine;$('src').textContent=lbl;find();guess();const was={glyphs,order:[...order],ink:'0',speck:'2'},fx=align(SETS.filter(v=>!v[1].includes('&')).map(v=>[...v[1]]));if(fx>0){hist.push(was);tip=FIXED(fx)}else tip='';$('space').value=pace();all();if(!glyphs.length)say('No letters found. Move Ink darkness to the right, or try a sharper image.')}
 function load(f){if(!f)return;const u=URL.createObjectURL(f),im=new Image();say('Reading the image…');im.onload=()=>{url='';start(im,im.naturalWidth,im.naturalHeight,`Reading ${f.name||'pasted image'}. Your picture stays in this browser.`,true);URL.revokeObjectURL(u)};im.onerror=()=>say('This browser can’t open that file. Save it as a JPG or PNG and try again.');im.src=u}
 $('file').onchange=e=>{load(e.target.files[0]);e.target.value=''};
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();load([...e.dataTransfer.files].find(f=>f.type.startsWith('image/')))});
