@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Image to font</title>
+<meta name="claude:search" content="A font maker that turns a picture of an alphabet into an installable OpenType font. Drop in a scan or photo, check the letter found in each box, fix joins and cuts, adjust spacing, type a test line and download the .otf file. Bold yellow and black type-specimen look. Also called a handwriting font generator, like Calligraphr without the template.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;600;700&family=Gochi+Hand&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#161616);--ink:light-dark(#111,#f4f4f0);--mute:light-dark(#555,#b5b5ae);--line:light-dark(#111,#5a5a55);--y:#ffd60a;--b:light-dark(#1f3bff,#8d9cff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Familjen Grotesk',system-ui,sans-serif;overflow-x:clip}
+.in{max-width:1240px;margin:auto;padding:20px max(16px,3vw)}
+h1{font-size:36px;line-height:1.05;margin:0}h2{font-size:22px;line-height:1.15;margin:0 0 6px}p{margin:0}
+[hidden]{display:none!important}
+button,.btn{font-family:inherit;font-size:16px;font-weight:600;line-height:1.2;min-height:44px;padding:10px 16px;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+button:disabled{opacity:.45;cursor:default}
+input,textarea,select{font-family:inherit;font-size:16px;line-height:1.4;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:0;padding:9px 10px;width:100%;min-height:44px}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--b)}
+input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:var(--b);flex:none;margin:0}
+label{font-weight:600;display:block}
+:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.sr{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.top{background:var(--y);color:#111;--ink:#111;--line:#111;--bg:#fff;--b:#1f3bff}
+.top .head{justify-content:space-between}.top .main{background:#111;color:#fff}
+#file:focus-visible+label{outline:3px solid var(--b);outline-offset:2px}
+#try{background:none;border:0;border-bottom:2px solid #111;padding:12px 0 4px;font-size:clamp(44px,8vw,104px);line-height:1.12;min-height:1.4em;resize:none;overflow:hidden;color:#111;margin-top:8px;display:block}
+.save{margin-top:14px;align-items:end}.save>div{flex:1 1 220px;max-width:340px}
+#msg{margin-top:10px;min-height:1.5em}
+</style>
+<section class="top" id="drop"><div class="in">
+ <div class="row head"><h1>Image to font</h1><div><input class="sr" type="file" id="file" accept="image/*"><label class="btn main" for="file">Choose an image</label></div></div>
+ <p id="src">Sample sheet shown. Choose, drop or paste a picture of your alphabet to replace it.</p>
+ <textarea id="try" aria-label="Type here to test the font" spellcheck="false" rows="2">Quick zebras jump over my big fox</textarea>
+ <div class="row save"><div><label for="name">Font name</label><input id="name" value="My Alphabet" maxlength="40" autocomplete="off"></div><button class="main" id="dl" disabled>Download font (.otf)</button></div>
+ <p id="msg" role="status"></p>
+</div></section>
+<style>
+.work{display:grid;grid-template-rows:auto 1fr;grid-template-columns:minmax(0,1fr) 330px;gap:28px;align-items:start}
+.stage{position:relative;border:2px solid var(--line);background:#fff;line-height:0}
+#cv{width:100%;display:block}
+.g{position:absolute;min-height:0;padding:0;border:2px solid #1f3bff;background:transparent;display:block}
+.g b{position:absolute;left:-2px;bottom:100%;font:700 14px/18px 'Familjen Grotesk',system-ui,sans-serif;min-width:18px;padding:0 4px;background:#1f3bff;color:#fff;text-align:center}
+.g.no{border-color:#d3130c;border-style:dashed}.g.no b{background:#d3130c}
+.g.on{background:#ffd60a66;border-color:#111;z-index:2}.g.on b{background:#111}
+.side{display:grid;gap:22px;grid-row:span 2}.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:28px}.side p,.set p{color:var(--mute);font-size:15px}
+#order{font-size:18px;letter-spacing:.12em;word-break:break-all}
+#pick{border:2px solid var(--line);padding:14px;display:grid;gap:12px}
+#pick .row button{flex:1 1 40%;padding:8px}
+.nud{display:grid;grid-template-columns:minmax(0,1fr) 48px 48px;gap:6px;align-items:center}.nud button{padding:0;font-size:20px}
+#ch{width:70px;flex:none;font-size:24px;text-align:center}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px}
+output{float:right;font-weight:400;color:var(--mute)}
+@media(max-width:860px){.work{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.side{grid-row:auto}}
+</style>
+<main class="in work">
+ <div><div class="row" style="justify-content:space-between;margin-bottom:26px"><div><h2 id="count">Finding letters</h2><p>Each label should match the letter in its box. Select a box to fix it.</p></div><button id="undo" disabled>Undo</button></div>
+ <div class="stage" id="stage"><canvas id="cv"></canvas><div id="boxes"></div></div></div>
+ <div class="side">
+  <div id="pick" hidden><div class="row"><label for="ch" style="flex:1">This box is the letter</label><input id="ch" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+   <div class="row"><button id="join">Join with next</button><button id="cut">Cut in two</button><button id="del">Not a letter</button><button id="done">Close</button></div>
+   <div class="nud"><span>Space on left</span><button data-n="dl,-10" aria-label="Less space on left">−</button><button data-n="dl,10" aria-label="More space on left">+</button><span>Space on right</span><button data-n="dr,-10" aria-label="Less space on right">−</button><button data-n="dr,10" aria-label="More space on right">+</button><span>Height on the line</span><button data-n="dy,-10" aria-label="Move down">−</button><button data-n="dy,10" aria-label="Move up">+</button></div></div>
+  <div><label for="preset">What the image contains</label><select id="preset"><option value="">Custom order</option></select>
+   <label for="order" style="margin-top:12px">Characters, in reading order</label><textarea id="order" rows="4" spellcheck="false" autocapitalize="off"></textarea><p>Left to right, top to bottom. Spaces are ignored.</p></div>
+ </div>
+ <div class="set">
+  <div><h2>Reading the image</h2><label for="ink">Ink darkness <output id="inkO"></output></label><input type="range" id="ink" min="-70" max="70" value="0"><label for="speck">Ignore specks <output id="speckO"></output></label><input type="range" id="speck" min="0" max="10" value="2"><p>Moving either one finds the boxes again and clears box fixes. Undo brings them back.</p></div>
+  <div><h2>Shaping the font</h2><label for="smooth">Smoothing <output id="smoothO"></output></label><input type="range" id="smooth" min="0" max="8" value="2"><label for="space">Letter spacing <output id="spaceO"></output></label><input type="range" id="space" min="0" max="180" value="70"><label for="word">Word space <output id="wordO"></output></label><input type="range" id="word" min="100" max="600" value="280">
+   <label class="chk"><input type="checkbox" id="fill" checked> Use the other case for missing letters</label></div>
+ </div>
+</main>
+<style>.help{border-top:2px solid var(--line)}.help .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:24px;padding-block:28px}</style>
+<section class="help"><div class="in">
+ <div><h2>For the cleanest letters</h2><p>Use a flat scan or a straight-on photo, dark letters on a plain background, with a gap between every letter.</p></div>
+ <div><h2>To install it</h2><p>Open the downloaded .otf file and choose Install. Restart any app that was already open so it lists the new font.</p></div>
+ <div><h2>Your image stays here</h2><p>All the tracing happens in this browser tab. The picture isn’t uploaded anywhere.</p></div>
+</div></section>
+<script src="https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),UP='ABCDEFGHIJKLMNOPQRSTUVWXYZ',LO=UP.toLowerCase(),DI='0123456789',PU='.,!?\'"-:;()&@#$%*+=/';
+const AA=[...UP].map(c=>c+c.toLowerCase()).join('');
+const SETS=[['A–Z',UP],['a–z',LO],['A–Z, 0–9',UP+DI],['A–Z, a–z',UP+LO],['Aa Bb Cc…',AA],['A–Z, a–z, 0–9',UP+LO+DI],['Aa Bb Cc…, 0–9',AA+DI],['A–Z, a–z, 0–9, punctuation',UP+LO+DI+PU],['A–Z, 0–9, punctuation',UP+DI+PU]];
+$('preset').innerHTML+=SETS.map((s,i)=>`<option value="${i}">${s[0]}</option>`).join('');
+let W=0,H=0,base=null,gray=null,T=128,auto=128,glyphs=[],order=[],sel=-1,hist=[],font=null,dls=null,own=false,seq=0,url='';
+const med=a=>{a=[...a].sort((x,y)=>x-y);return a.length?a[a.length>>1]:0};
+const say=t=>$('msg').textContent=t;
+
+/* ---------- 1. picture to clean greyscale: ink dark, paper 255 ---------- */
+function prepare(img,iw,ih){
+  const k=Math.min(1,2600/Math.max(iw,ih));W=Math.max(1,Math.round(iw*k));H=Math.max(1,Math.round(ih*k));
+  const c=$('cv');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,W,H);
+  const d=x.getImageData(0,0,W,H).data,n=W*H,g=new Uint8Array(n);let clear=0;
+  for(let i=0;i<n;i++)if(d[i*4+3]<20)clear++;
+  if(clear>n*.05)for(let i=0;i<n;i++)g[i]=255-d[i*4+3];           // see-through background: opacity is the ink
+  else{
+    for(let i=0;i<n;i++)g[i]=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11;
+    const e=[];for(let i=0;i<W;i+=3)e.push(g[i],g[n-1-i]);for(let i=0;i<H;i+=3)e.push(g[i*W],g[i*W+W-1]);
+    if(med(e)<otsu(g))for(let i=0;i<n;i++)g[i]=255-g[i];
+  }
+  x.globalCompositeOperation='destination-over';x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  base=flatten(g);auto=otsu(base);
+}
+function otsu(g){const h=new Float64Array(256);for(const v of g)h[v]++;let s=0,sb=0,wb=0,best=-1,lo=127,hi=127;for(let i=0;i<256;i++)s+=i*h[i];
+  for(let i=0;i<256;i++){wb+=h[i];if(!wb)continue;const wf=g.length-wb;if(!wf)break;sb+=i*h[i];const v=wb*wf*(sb/wb-(s-sb)/wf)**2;if(v>best*1.000001){best=v;lo=hi=i}else if(v>=best*.999999)hi=i}
+  return (lo+hi)/2+.5}
+function flatten(g){ // divide out shadows using the brightest paper near each spot
+  const c=Math.max(4,Math.ceil(Math.max(W,H)/40)),cw=Math.ceil(W/c),ch=Math.ceil(H/c);let m=new Float32Array(cw*ch);
+  for(let cy=0;cy<ch;cy++)for(let cx=0;cx<cw;cx++){const h=new Uint32Array(256);let n=0;for(let y=cy*c;y<Math.min(H,cy*c+c);y++)for(let x=cx*c;x<Math.min(W,cx*c+c);x++){h[g[y*W+x]]++;n++}let t=n*.1,v=255;while(v>0&&(t-=h[v])>0)v--;m[cy*cw+cx]=v}
+  const near=(a,r,f)=>a.map((_,i)=>{const X=i%cw,Y=i/cw|0,l=[];for(let y=Math.max(0,Y-r);y<=Math.min(ch-1,Y+r);y++)for(let x=Math.max(0,X-r);x<=Math.min(cw-1,X+r);x++)l.push(a[y*cw+x]);return f(l)});
+  m=near(near(m,3,l=>Math.max(...l)),2,l=>l.reduce((a,b)=>a+b)/l.length);
+  const o=new Uint8Array(W*H);
+  for(let y=0;y<H;y++){const fy=Math.min(ch-1,Math.max(0,(y+.5)/c-.5)),y0=fy|0,y1=Math.min(ch-1,y0+1),b=fy-y0;for(let x=0;x<W;x++){const fx=Math.min(cw-1,Math.max(0,(x+.5)/c-.5)),x0=fx|0,x1=Math.min(cw-1,x0+1),a=fx-x0;
+    const v=(m[y0*cw+x0]*(1-a)+m[y0*cw+x1]*a)*(1-b)+(m[y1*cw+x0]*(1-a)+m[y1*cw+x1]*a)*b;o[y*W+x]=Math.min(255,g[y*W+x]*255/Math.max(40,v))}}
+  return o}
+
+/* ---------- 2. find shapes, rows, letters ---------- */
+function find(){
+  gray=base;T=Math.max(5,Math.min(250,auto+ +$('ink').value));
+  const lab=new Int32Array(W*H),st=new Int32Array(W*H);let cs=[],id=0;
+  for(let s=0;s<W*H;s++){if(lab[s]||gray[s]>=T)continue;id++;let p=0,x0=W,x1=0,y0=H,y1=0,n=0;st[p++]=s;lab[s]=id;
+    while(p){const q=st[--p],x=q%W,y=q/W|0;n++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      for(let dy=-1;dy<2;dy++)for(let dx=-1;dx<2;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const r=Y*W+X;if(!lab[r]&&gray[r]<T){lab[r]=id;st[p++]=r}}}
+    if(n>5)cs.push({id,x0,x1:x1+1,y0,y1:y1+1,n})}
+  cs=cs.filter(c=>{const w=c.x1-c.x0,h=c.y1-c.y0,edge=c.x0==0||c.y0==0||c.x1==W||c.y1==H;return !(edge&&(w>W*.7||h>H*.7))&&!(w>W*.6&&h<w*.03)&&!(w>W*.85&&h>H*.85)});
+  if(!cs.length){glyphs=[];return}
+  const by=[...cs].sort((a,b)=>(a.y1-a.y0)-(b.y1-b.y0)),tot=by.reduce((s,c)=>s+c.n,0);let a=0,mh=1;for(const c of by){a+=c.n;if(a>=tot/2){mh=c.y1-c.y0;break}}
+  const cut=(mh*.03* +$('speck').value)**2;cs=cs.filter(c=>c.n>=cut);
+  const big=cs.filter(c=>c.y1-c.y0>mh*.42).sort((p,q)=>p.y0+p.y1-q.y0-q.y1),rows=[];
+  for(const c of big){let best=null,bo=.45;for(const r of rows){const t=med(r.map(k=>k.y0)),b=med(r.map(k=>k.y1)),o=(Math.min(b,c.y1)-Math.max(t,c.y0))/Math.min(b-t,c.y1-c.y0);if(o>bo){bo=o;best=r}}best?best.push(c):rows.push([c])}
+  if(!rows.length)rows.push([cs[0]]);
+  const ext=rows.map(r=>[Math.min(...r.map(c=>c.y0)),Math.max(...r.map(c=>c.y1))]),isBig=new Set(rows.flat());
+  for(const c of cs)if(!isBig.has(c)){const m=(c.y0+c.y1)/2;let b=0,bd=1e9;
+    ext.forEach((e,i)=>{let d=m<e[0]?e[0]-m:m>e[1]?m-e[1]:0;for(const k of rows[i])if(isBig.has(k)&&Math.min(k.x1,c.x1)-Math.max(k.x0,c.x0)>(c.x1-c.x0)*.5){const v=m<k.y0?k.y0-m:m>k.y1?m-k.y1:0;d=Math.min(d,v)-1}if(d<bd){bd=d;b=i}});rows[b].push(c)}
+  const out=[];
+  rows.map(r=>[med(r.map(c=>c.y0+c.y1)),r]).sort((p,q)=>p[0]-q[0]).forEach(([,r],ri)=>{
+    let gs=r.map(c=>({...c,ids:[c.id]})),ch=true;
+    while(ch){ch=false;outer:for(let i=0;i<gs.length;i++)for(let j=i+1;j<gs.length;j++){const p=gs[i],q=gs[j];if(Math.min(p.x1,q.x1)-Math.max(p.x0,q.x0)>.5*Math.min(p.x1-p.x0,q.x1-q.x0)){gs[i]={x0:Math.min(p.x0,q.x0),x1:Math.max(p.x1,q.x1),y0:Math.min(p.y0,q.y0),y1:Math.max(p.y1,q.y1),ids:[...p.ids,...q.ids]};gs.splice(j,1);ch=true;break outer}}}
+    gs.sort((p,q)=>p.x0+p.x1-q.x0-q.x1).forEach(g=>{const s=new Set(g.ids),w=g.x1-g.x0,h=g.y1-g.y0,m=new Uint8Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(s.has(lab[(y+g.y0)*W+x+g.x0]))m[y*w+x]=1;out.push({x:g.x0,y:g.y0,w,h,m,row:ri,dl:0,dr:0,dy:0})})});
+  glyphs=out}
+function guess(){const n=glyphs.length;let p=0;for(let k=0;k<26&&2*k+1<n;k++)if(glyphs[2*k].h>glyphs[2*k+1].h*1.12)p++;
+  const pair=n>=46&&p>=9;let s=pair?(n<57?4:6):n<=31?0:n<=44?2:n<=57?3:5;
+  if(s==0){const h=glyphs.map(g=>g.h),t=Math.max(...h);if(h.filter(v=>v<t*.72).length>n*.35)s=1}
+  $('preset').value=s;order=[...SETS[s][1]]}
+function trim(g){let x0=g.w,x1=-1,y0=g.h,y1=-1;for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++)if(g.m[y*g.w+x]){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+  if(x1<0)return null;const w=x1-x0+1,h=y1-y0+1,m=new Uint8Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++)m[y*w+x]=g.m[(y+y0)*g.w+x+x0];return{...g,x:g.x+x0,y:g.y+y0,w,h,m}}
+
+/* ---------- 3. outline: marching squares, then Bezier fitting ---------- */
+const SEG=[0,'BL','RB','RL','TR','TR BL','TB','TL','LT','BT','LT RB','RT','LR','BR','LB',0].map(s=>s?s.split(' '):[]);
+function loops(g,sm){
+  const P=3,w=g.w+2*P,h=g.h+2*P;let f=new Float32Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const gx=x-P,gy=y-P,X=g.x+gx,Y=g.y+gy,inn=gx>=0&&gy>=0&&gx<g.w&&gy<g.h&&g.m[gy*g.w+gx];let v=X<0||Y<0||X>=W||Y>=H?-60:T-gray[Y*W+X];f[y*w+x]=inn?Math.max(v,.5):v>=0?-20:Math.min(v,-.5)}
+  for(let k=0;k<sm;k++){for(const [s,o] of [[1,1],[w,w]]){const q=f.slice();for(let i=o;i<f.length-o;i++)q[i]=(f[i-s]+2*f[i]+f[i+s])/4;f=q}}
+  const next=new Map(),pt=new Map(),at=(x,y)=>f[y*w+x];
+  const E={T:(x,y)=>[2*(y*w+x),x,y,x+1,y],B:(x,y)=>[2*((y+1)*w+x),x,y+1,x+1,y+1],L:(x,y)=>[2*(y*w+x)+1,x,y,x,y+1],R:(x,y)=>[2*(y*w+x+1)+1,x+1,y,x+1,y+1]};
+  const reg=e=>{if(!pt.has(e[0])){const a=at(e[1],e[2]),b=at(e[3],e[4]),t=a/(a-b);pt.set(e[0],[e[1]+(e[3]-e[1])*t-P+.5+g.x,e[2]+(e[4]-e[2])*t-P+.5+g.y])}return e[0]};
+  for(let y=0;y<h-1;y++)for(let x=0;x<w-1;x++){const c=(at(x,y)>0?8:0)|(at(x+1,y)>0?4:0)|(at(x+1,y+1)>0?2:0)|(at(x,y+1)>0?1:0);for(const s of SEG[c])next.set(reg(E[s[0]](x,y)),reg(E[s[1]](x,y)))}
+  const out=[];while(next.size){let s=next.keys().next().value,l=[];while(next.has(s)){l.push(pt.get(s));const n=next.get(s);next.delete(s);s=n}
+    let A=0;l.forEach((p,i)=>{const q=l[(i+1)%l.length];A+=p[0]*q[1]-q[0]*p[1]});if(l.length>5&&Math.abs(A)/2>4)out.push(l)}
+  return out}
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k],dot=(a,b)=>a[0]*b[0]+a[1]*b[1],len=a=>Math.hypot(a[0],a[1]),unit=a=>{const l=len(a)||1;return[a[0]/l,a[1]/l]};
+function resample(l){const o=[];let L=0;const n=l.length,d=l.map((p,i)=>{const v=len(sub(l[(i+1)%n],p));L+=v;return v}),N=Math.max(12,Math.round(L)),s=L/N;let i=0,acc=0;for(let k=0;k<N;k++){const t=k*s;while(i<n-1&&acc+d[i]<t){acc+=d[i];i++}const u=d[i]?(t-acc)/d[i]:0;o.push(add(l[i],sub(l[(i+1)%n],l[i]),u))}return o}
+const bz=(c,t)=>{const u=1-t;return[0,1].map(i=>u*u*u*c[0][i]+3*u*u*t*c[1][i]+3*u*t*t*c[2][i]+t*t*t*c[3][i])};
+function fit(p,t1,t2,e,out){
+  const n=p.length,a=p[0],b=p[n-1],D=len(sub(b,a));if(n<3){out.push([a,add(a,t1,D/3),add(b,t2,D/3),b]);return}
+  let u=[0];for(let i=1;i<n;i++)u.push(u[i-1]+len(sub(p[i],p[i-1])));u=u.map(v=>v/u[n-1]);let c,mx,mi;
+  for(let it=0;it<5;it++){let c00=0,c01=0,c11=0,x0=0,x1=0;
+    for(let i=0;i<n;i++){const t=u[i],v=1-t,b0=v*v*v,b1=3*v*v*t,b2=3*v*t*t,b3=t*t*t,A=[t1[0]*b1,t1[1]*b1],B=[t2[0]*b2,t2[1]*b2],r=[p[i][0]-a[0]*(b0+b1)-b[0]*(b2+b3),p[i][1]-a[1]*(b0+b1)-b[1]*(b2+b3)];c00+=dot(A,A);c01+=dot(A,B);c11+=dot(B,B);x0+=dot(A,r);x1+=dot(B,r)}
+    const det=c00*c11-c01*c01;let l=det?(x0*c11-x1*c01)/det:0,r=det?(c00*x1-c01*x0)/det:0;const L=u.length&&D;if(l<L*.02||r<L*.02||l>L*3||r>L*3)l=r=L/3;
+    c=[a,add(a,t1,l),add(b,t2,r),b];mx=0;mi=n>>1;for(let i=1;i<n-1;i++){const d=len(sub(bz(c,u[i]),p[i]));if(d>mx){mx=d;mi=i}}
+    if(mx<e){out.push(c);return}if(mx>e*5)break;
+    u=u.map((t,i)=>{const q=sub(bz(c,t),p[i]),v=1-t,d1=[0,1].map(k=>3*(v*v*(c[1][k]-c[0][k])+2*v*t*(c[2][k]-c[1][k])+t*t*(c[3][k]-c[2][k]))),d2=[0,1].map(k=>6*(v*(c[2][k]-2*c[1][k]+c[0][k])+t*(c[3][k]-2*c[2][k]+c[1][k]))),z=dot(d1,d1)+dot(q,d2);return z?Math.max(0,Math.min(1,t-dot(q,d1)/z)):t})}
+  mi=Math.max(1,Math.min(n-2,mi));const k=Math.min(3,mi,n-1-mi),tc=unit(sub(p[mi-k],p[mi+k]));fit(p.slice(0,mi+1),t1,tc,e,out);fit(p.slice(mi),[-tc[0],-tc[1]],t2,e,out)}
+function outline(loop,cap,sm){
+  const p=resample(loop),n=p.length,k=Math.max(2,Math.min(Math.round(cap*.025)+1,n/8|0)),q=i=>p[((i%n)+n)%n],e=Math.max(.35,cap*.0022)*(1+sm*.25);
+  const ang=p.map((_,i)=>{const a=unit(sub(q(i),q(i-k))),b=unit(sub(q(i+k),q(i)));return Math.acos(Math.max(-1,Math.min(1,dot(a,b))))});
+  let cs=[];for(let i=0;i<n;i++)if(ang[i]>.75){let ok=true;for(let j=-k;j<=k;j++){const v=ang[((i+j)%n+n)%n];if(v>ang[i]||(v==ang[i]&&j<0))ok=false}if(ok)cs.push(i)}
+  const corner=new Set(cs);if(cs.length<2){const s=cs.length?cs[0]:0;cs=[s,(s+(n>>1))%n].sort((a,b)=>a-b)}
+  const N=cs.length,segs=cs.map((s,i)=>{let e2=cs[(i+1)%N];if(e2<=s)e2+=n;const pts=[];for(let j=s;j<=e2;j++)pts.push(q(j));const c0=corner.has(s),c1=corner.has(e2%n),m=pts.length,z=c0&&c1?Math.min(k,Math.floor(m/4)):0,mid=pts.slice(z,m-z),a=mid[0],d=unit(sub(mid[mid.length-1],a));
+    const line=c0&&c1&&mid.every(r=>Math.abs(d[0]*(r[1]-a[1])-d[1]*(r[0]-a[0]))<e*1.3)?{a,d}:null;return{s,e2,pts,c0,c1,line}});
+  // straight runs meet at their true crossing, so stems stay square after smoothing
+  const node=segs.map((g,i)=>{const v=g.pts[0],p0=segs[(i+N-1)%N].line,p1=g.line;if(!g.c0)return v;let o=v;
+    if(p0&&p1){const x=p0.d[0]*p1.d[1]-p0.d[1]*p1.d[0];if(Math.abs(x)>.3){const w=sub(p1.a,p0.a);o=add(p0.a,p0.d,(w[0]*p1.d[1]-w[1]*p1.d[0])/x)}}
+    else if(p0||p1){const l=p0||p1;o=add(l.a,l.d,dot(sub(v,l.a),l.d))}
+    return len(sub(o,v))<k*1.2+1?o:v});
+  const out=[];segs.forEach((g,i)=>{const a=node[i],b=node[(i+1)%N];if(g.line){out.push([a,b]);return}
+    let seg=g.pts;const cutn=Math.min(k>>1,Math.floor(seg.length/5));seg=[a,...seg.slice(g.c0?1+cutn:1,seg.length-(g.c1?1+cutn:1)),b];const m=seg.length,j=Math.min(k,m-1);
+    fit(seg,g.c0?unit(sub(seg[j],a)):unit(sub(q(g.s+2),q(g.s-2))),g.c1?unit(sub(seg[m-1-j],b)):unit(sub(q(g.e2-2),q(g.e2+2))),e,out)});
+  return out}
+
+/* ---------- 4. size, baseline, spacing, font file ---------- */
+const LOW=new Set('gjpqyQJ,;()[]{}|@$/\\_'),HIGH=new Set('\'"^*-~=+`°•–—<>');
+function build(){
+  if(!glyphs.length||!window.opentype){font=null;$('dl').disabled=true;return}
+  const n=Math.min(glyphs.length,order.length),use=glyphs.slice(0,n).map((g,i)=>({g,c:order[i]})),hs=s=>use.filter(o=>s.includes(o.c)).map(o=>o.g.h);
+  const pick=[['ABDEFHIKLMNPRSTUVWXYZCGO',700],['bdhkl',720],[DI,690],['acemnorsuvwxz',480]].map(([s,u])=>[hs(s),u]).find(v=>v[0].length>=(use.length>8?3:1))||[glyphs.map(g=>g.h),700];
+  const px=med(pick[0]),k=pick[1]/px,cap=700/k,lines={};
+  for(const r of new Set(use.map(o=>o.g.row))){const all=use.filter(o=>o.g.row==r),b=all.filter(o=>!LOW.has(o.c)&&!HIGH.has(o.c)),v=(b.length?b:all).map(o=>[o.g.x+o.g.w/2,o.g.y+o.g.h]);let s=0;
+    if(b.length>4){const q=[];v.forEach((p,i)=>v.slice(i+1).forEach(z=>{if(Math.abs(z[0]-p[0])>cap*1.5)q.push((z[1]-p[1])/(z[0]-p[0]))}));s=q.length?med(q):0;if(Math.abs(s)>.2)s=0}
+    lines[r]=x=>med(v.map(p=>p[1]-s*p[0]))+s*x}
+  const sm=+$('smooth').value,sp=+$('space').value,made=new Map(),list=[];let hi=750,lo=-200;
+  for(const {g,c} of use){if(made.has(c)||!c.trim())continue;const by=lines[g.row](g.x+g.w/2);
+    const key=[T,sm,cap.toFixed(2)].join();if(g.key!==key){g.curves=loops(g,sm).map(l=>outline(l,cap,sm));g.key=key;
+      const reach=[0,0];let cnt=0;for(let y=0;y<g.h;y++){let a=-1,b=-1;for(let x=0;x<g.w;x++)if(g.m[y*g.w+x]){if(a<0)a=x;b=x}const lim=cap*.3;cnt++;reach[0]+=a<0?lim:Math.min(a,lim);reach[1]+=b<0?lim:Math.min(g.w-1-b,lim)}g.air=reach.map(v=>v/cnt)}
+    const lb=Math.max(-60,sp-g.air[0]*k*.4)+g.dl,rb=Math.max(-60,sp-g.air[1]*k*.4)+g.dr,X=v=>Math.round((v-g.x)*k+lb),Y=v=>Math.round((by-v)*k+g.dy),path=new opentype.Path();
+    for(const l of g.curves){if(!l.length)continue;path.moveTo(X(l[0][0][0]),Y(l[0][0][1]));for(const s of l)s.length==2?path.lineTo(X(s[1][0]),Y(s[1][1])):path.curveTo(X(s[1][0]),Y(s[1][1]),X(s[2][0]),Y(s[2][1]),X(s[3][0]),Y(s[3][1]));path.close()}
+    hi=Math.max(hi,Math.ceil(Y(g.y))+10);lo=Math.min(lo,Math.floor(Y(g.y+g.h))-10);
+    const u=c.codePointAt(0),o=new opentype.Glyph({name:'uni'+u.toString(16).toUpperCase().padStart(4,'0'),unicode:u,advanceWidth:Math.max(20,Math.round(g.w*k+lb+rb)),path});made.set(c,o);list.push(o)}
+  const also=(c,o)=>{o.unicodes=[...(o.unicodes||[]),c.codePointAt(0)];made.set(c,o)};
+  if($('fill').checked)for(const c of UP+LO){const z=c==c.toUpperCase()?c.toLowerCase():c.toUpperCase();if(!made.has(c)&&made.has(z))also(c,made.get(z))}
+  for(const [a,b] of [["'",'’'],["'",'‘'],['"','“'],['"','”']])if(made.has(a)&&!made.has(b))also(b,made.get(a));
+  const nd=new opentype.Path();nd.moveTo(60,0);nd.lineTo(440,0);nd.lineTo(440,700);nd.lineTo(60,700);nd.close();nd.moveTo(110,50);nd.lineTo(110,650);nd.lineTo(390,650);nd.lineTo(390,50);nd.close();
+  const spc=new opentype.Glyph({name:'space',unicode:32,advanceWidth:+$('word').value,path:new opentype.Path()});spc.unicodes=[32,160];
+  const nm=$('name').value.replace(/[^\x20-\x7e]|[\[\](){}<>\/%]/g,'').trim()||'My Alphabet';
+  list.sort((a,b)=>a.unicode-b.unicode);
+  font=new opentype.Font({familyName:nm,styleName:'Regular',unitsPerEm:1000,ascender:hi,descender:lo,glyphs:[new opentype.Glyph({name:'.notdef',unicode:0,advanceWidth:500,path:nd}),spc,...list]});
+  window.__buf=font.toArrayBuffer();$('dl').disabled=!list.length;
+  const my=++seq,fam='pv'+my,ff=new FontFace(fam,window.__buf.slice(0));
+  ff.load().then(()=>{if(my!=seq)return;const old=window.__ff;document.fonts.add(ff);$('try').style.fontFamily=`${fam},'Familjen Grotesk',sans-serif`;if(old)document.fonts.delete(old);window.__ff=ff;
+    const miss=[...new Set([...$('try').value])].filter(c=>c.trim()&&!made.has(c));window.__made=made;note(miss)},()=>{$('dl').disabled=true;say('One of these outlines could not be turned into a font. Try more smoothing.')})}
+const grow=()=>{const t=$('try');t.style.height='auto';t.style.height=t.scrollHeight+'px'};addEventListener('resize',grow);
+function note(miss){grow();say(miss.length?`Not in your font, so shown in a plain one: ${miss.join(' ')}`:'')}
+
+/* ---------- 5. screen ---------- */
+function draw(){
+  const dup=new Set(),seen=new Set();order.slice(0,glyphs.length).forEach((c,i)=>{if(seen.has(c))dup.add(i);seen.add(c)});
+  const B=$('boxes');B.textContent='';glyphs.forEach((g,i)=>{const b=document.createElement('button'),t=document.createElement('b'),c=order[i];b.className='g'+(c&&!dup.has(i)?'':' no')+(i==sel?' on':'');b.style.cssText=`left:${g.x/W*100}%;top:${g.y/H*100}%;width:${g.w/W*100}%;height:${g.h/H*100}%`;t.textContent=c||'?';b.append(t);b.setAttribute('aria-label',c?`Box ${i+1}, letter ${c}`:`Box ${i+1}, no letter`);b.onclick=()=>{sel=i;draw();$('ch').focus({preventScroll:innerWidth>860});$('ch').select()};B.append(b)});
+  const a=glyphs.length,o=order.length;$('count').textContent=!a?'No letters found':a==o?`${a} letters found, all labelled`:a>o?`${a} boxes found for ${o} characters`:`${a} boxes found, ${o} characters expected`;
+  $('pick').hidden=sel<0;if(sel>=0){$('ch').value=order[sel]||'';$('join').disabled=sel>=a-1}
+  $('undo').disabled=!hist.length;if(document.activeElement!=$('order'))$('order').value=order.join('');
+  const s=SETS.findIndex(s=>s[1]==order.join(''));$('preset').value=s<0?'':s;
+  $('inkO').textContent=(+$('ink').value>0?'+':'')+$('ink').value;for(const i of['speck','smooth','space','word'])$(i+'O').textContent=$(i).value}
+let tm;const later=(f,ms=120)=>{clearTimeout(tm);tm=setTimeout(f,ms)};
+const all=()=>{draw();later(build,30)};
+const keep=()=>{hist.push({glyphs,order:[...order],ink:inkWas,speck:speckWas});if(hist.length>60)hist.shift()};
+let inkWas='0',speckWas='2';
+function start(img,w,h,lbl,mine){prepare(img,w,h);hist=[];sel=-1;$('ink').value=0;$('speck').value=2;inkWas='0';speckWas='2';own=mine;$('src').textContent=lbl;find();guess();all();if(!glyphs.length)say('No letters found. Move Ink darkness to the right, or try a sharper image.')}
+function load(f){if(!f)return;const u=URL.createObjectURL(f),im=new Image();say('Reading the image…');im.onload=()=>{url='';start(im,im.naturalWidth,im.naturalHeight,`Reading ${f.name||'pasted image'}. Your picture stays in this browser.`,true);URL.revokeObjectURL(u)};im.onerror=()=>say('This browser can’t open that file. Save it as a JPG or PNG and try again.');im.src=u}
+$('file').onchange=e=>{load(e.target.files[0]);e.target.value=''};
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();load([...e.dataTransfer.files].find(f=>f.type.startsWith('image/')))});
+addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();load(f)}});
+for(const i of['ink','speck']){$(i).oninput=()=>{draw();later(()=>{keep();inkWas=$('ink').value;speckWas=$('speck').value;sel=-1;find();all()},250)}}
+for(const i of['smooth','space','word','name'])$(i).oninput=()=>{draw();later(build)};
+$('fill').onchange=build;
+$('try').oninput=()=>window.__made&&note([...new Set([...$('try').value])].filter(c=>c.trim()&&!window.__made.has(c)));
+$('order').onfocus=()=>keep();$('order').oninput=e=>{order=[...e.target.value.replace(/\s/g,'')];all()};
+$('preset').onchange=e=>{if(e.target.value!==''){keep();order=[...SETS[e.target.value][1]];all()}};
+$('ch').oninput=e=>{const c=[...e.target.value.trim()].pop();if(!c||e.isComposing)return;keep();while(order.length<sel)order.push('?');order[sel]=c;all();$('ch').select()};
+$('done').onclick=()=>{sel=-1;draw()};
+$('del').onclick=()=>{keep();glyphs=glyphs.filter((_,i)=>i!=sel);sel=Math.min(sel,glyphs.length-1);all()};
+$('join').onclick=()=>{keep();const a=glyphs[sel],b=glyphs[sel+1],x=Math.min(a.x,b.x),y=Math.min(a.y,b.y),w=Math.max(a.x+a.w,b.x+b.w)-x,h=Math.max(a.y+a.h,b.y+b.h)-y,m=new Uint8Array(w*h);for(const g of[a,b])for(let j=0;j<g.h;j++)for(let i=0;i<g.w;i++)if(g.m[j*g.w+i])m[(j+g.y-y)*w+i+g.x-x]=1;const c=glyphs.slice();c.splice(sel,2,{x,y,w,h,m,row:a.row,dl:0,dr:0,dy:0});glyphs=c;all()};
+$('cut').onclick=()=>{const g=glyphs[sel];let best=1e9,at=g.w>>1;for(let x=Math.ceil(g.w*.2);x<g.w*.8;x++){let n=0;for(let y=0;y<g.h;y++)n+=g.m[y*g.w+x];n+=Math.abs(x/g.w-.5)*g.h*.1;if(n<best){best=n;at=x}}
+  const half=f=>trim({...g,m:g.m.map((v,i)=>v&&f(i%g.w)?1:0),key:0,dl:0,dr:0,dy:0}),a=half(x=>x<at),b=half(x=>x>=at);if(!a||!b)return;keep();const c=glyphs.slice();c.splice(sel,1,a,b);glyphs=c;all()};
+document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const[k,v]=b.dataset.n.split(',');keep();glyphs=glyphs.map((g,i)=>i==sel?{...g,[k]:g[k]+ +v}:g);all()});
+$('undo').onclick=()=>{const s=hist.pop();if(!s)return;glyphs=s.glyphs;order=s.order;$('ink').value=inkWas=s.ink;$('speck').value=speckWas=s.speck;T=Math.max(5,Math.min(250,auto+ +s.ink));sel=-1;$('order').blur();all()};
+$('stage').onkeydown=e=>{if((e.key=='Delete'||e.key=='Backspace')&&sel>=0){e.preventDefault();$('del').click()}};
+$('dl').onclick=async()=>{clearTimeout(tm);build();if(!font)return;const fn=($('name').value.replace(/[^\w -]/g,'').trim()||'My Alphabet')+'.otf';if(!dls&&!window.claude){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([window.__buf],{type:'font/otf'}));a.download=fn;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3);say(`${fn} saved. Open it and choose Install.`);return}
+  if(!dls){say('Downloads aren’t available in this view. Open the page on claude.ai while signed in.');return}
+  try{await dls.save({filename:fn,data:window.__buf.slice(0)});say(`${fn} is ready. Open it and choose Install.`)}catch(e){say(e.code=='declined'?'Download cancelled.':e.code=='rate_limited'?'A download is already waiting for your answer.':'The file couldn’t be saved here. Try opening the page in a desktop browser.')}};
+window.claude?.use?.('downloads').then(d=>dls=d,()=>{});
+
+function sample(){const c=document.createElement('canvas');c.width=1500;c.height=1000;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1500,1000);x.fillStyle='#151515';x.font="130px 'Gochi Hand',cursive";x.textAlign='center';
+  ['ABCDEFGHIJKLM','NOPQRSTUVWXYZ','abcdefghijklm','nopqrstuvwxyz','0123456789'].forEach((r,j)=>[...r].forEach((l,i)=>x.fillText(l,75+i*112.5,150+j*190)));start(c,1500,1000,$('src').textContent,false)}
+const IDS=['name','try','smooth','space','word'];
+function boot(d){for(const i of IDS)if(d?.[i]!=null)$(i).value=d[i];if(d?.fill!=null)$('fill').checked=d.fill;
+  if(d?.img){const im=new Image();im.onload=()=>{start(im,im.naturalWidth,im.naturalHeight,d.lbl,true);url=d.img;$('ink').value=inkWas=d.ink;$('speck').value=speckWas=d.speck;find();order=[...d.order];all()};im.onerror=sample;im.src=d.img}
+  else Promise.race([document.fonts.load("130px 'Gochi Hand'"),new Promise(r=>setTimeout(r,2500))]).then(()=>{if(!own)sample()},sample)}
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>{const o={fill:$('fill').checked};for(const i of IDS)o[i]=$(i).value;if(own){if(!url)url=$('cv').toDataURL('image/png');Object.assign(o,{img:url,lbl:$('src').textContent,ink:$('ink').value,speck:$('speck').value,order:order.join('')})}return o});
+if(hot?.ready)hot.ready(boot);else boot(hot?.data);
+}
+</script></body></html>
