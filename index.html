@@ -45,7 +45,7 @@ label{font-weight:600;display:block}
 .g{position:absolute;min-height:0;padding:0;border:2px solid #1f3bff;background:transparent;display:block}
 .g b{position:absolute;left:-2px;bottom:100%;font:700 14px/18px 'Familjen Grotesk',system-ui,sans-serif;min-width:18px;padding:0 4px;background:#1f3bff;color:#fff;text-align:center}
 .g.no{border-color:#d3130c;border-style:dashed}.g.no b{background:#d3130c}
-.g.on{background:#ffd60a66;border-color:#111;z-index:2}.g.on b{background:#111}
+.own{position:absolute;left:2px;top:2px;width:calc(100% - 4px);height:calc(100% - 4px)}#boxes{position:absolute;inset:0;z-index:0}.g.on{background:#ffd60a66;border-color:#111}.g b{z-index:1}.g.on b{background:#111}
 .side{display:grid;gap:22px;grid-row:span 2}.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:28px}.side p,.set p{color:var(--mute);font-size:15px}
 #order{font-size:18px;letter-spacing:.12em;word-break:break-all}
 #pick{border:2px solid var(--line);padding:14px;display:grid;gap:12px}
@@ -64,7 +64,7 @@ output{float:right;font-weight:400;color:var(--mute)}
    <div class="row"><button id="join">Join with next</button><button id="cut">Cut in two</button><button id="del">Not a letter</button><button id="done">Close</button></div>
    <div class="nud"><span>Space on left</span><button data-n="dl,-10" aria-label="Less space on left">−</button><button data-n="dl,10" aria-label="More space on left">+</button><span>Space on right</span><button data-n="dr,-10" aria-label="Less space on right">−</button><button data-n="dr,10" aria-label="More space on right">+</button><span>Height on the line</span><button data-n="dy,-10" aria-label="Move down">−</button><button data-n="dy,10" aria-label="Move up">+</button></div></div>
   <div><label for="preset">What the image contains</label><select id="preset"><option value="">Custom order</option></select>
-   <label for="order" style="margin-top:12px">Characters, in reading order</label><textarea id="order" rows="4" spellcheck="false" autocapitalize="off"></textarea><p>Left to right, top to bottom. Spaces are ignored.</p></div>
+   <label for="order" style="margin-top:12px">Characters, in reading order</label><textarea id="order" rows="4" spellcheck="false" autocapitalize="off"></textarea><p>Left to right, top to bottom. Spaces are ignored.</p><button id="fit" style="margin-top:10px" hidden>Fit boxes to these characters</button></div>
  </div>
  <div class="set">
   <div><h2>Reading the image</h2><label for="ink">Ink darkness <output id="inkO"></output></label><input type="range" id="ink" min="-70" max="70" value="0"><label for="speck">Ignore specks <output id="speckO"></output></label><input type="range" id="speck" min="0" max="10" value="2"><p>Moving either one finds the boxes again and clears box fixes. Undo brings them back.</p></div>
@@ -85,7 +85,7 @@ const $=i=>document.getElementById(i),UP='ABCDEFGHIJKLMNOPQRSTUVWXYZ',LO=UP.toLo
 const AA=[...UP].map(c=>c+c.toLowerCase()).join('');
 const SETS=[['A–Z',UP],['a–z',LO],['A–Z, 0–9',UP+DI],['A–Z, a–z',UP+LO],['Aa Bb Cc…',AA],['A–Z, a–z, 0–9',UP+LO+DI],['Aa Bb Cc…, 0–9',AA+DI],['A–Z, a–z, 0–9, punctuation',UP+LO+DI+PU],['A–Z, 0–9, punctuation',UP+DI+PU]];
 $('preset').innerHTML+=SETS.map((s,i)=>`<option value="${i}">${s[0]}</option>`).join('');
-let W=0,H=0,base=null,gray=null,T=128,auto=128,glyphs=[],order=[],sel=-1,hist=[],font=null,dls=null,own=false,seq=0,url='';
+let tip='',W=0,H=0,base=null,gray=null,T=128,auto=128,glyphs=[],order=[],sel=-1,hist=[],font=null,dls=null,own=false,seq=0,url='';
 const med=a=>{a=[...a].sort((x,y)=>x-y);return a.length?a[a.length>>1]:0};
 const say=t=>$('msg').textContent=t;
 
@@ -129,21 +129,117 @@ function find(){
   if(!cs.length){glyphs=[];return}
   const by=[...cs].sort((a,b)=>(a.y1-a.y0)-(b.y1-b.y0)),tot=by.reduce((s,c)=>s+c.n,0);let a=0,mh=1;for(const c of by){a+=c.n;if(a>=tot/2){mh=c.y1-c.y0;break}}
   const cut=(mh*.03* +$('speck').value)**2;cs=cs.filter(c=>c.n>=cut);
-  const big=cs.filter(c=>c.y1-c.y0>mh*.42).sort((p,q)=>p.y0+p.y1-q.y0-q.y1),rows=[];
-  for(const c of big){let best=null,bo=.45;for(const r of rows){const t=med(r.map(k=>k.y0)),b=med(r.map(k=>k.y1)),o=(Math.min(b,c.y1)-Math.max(t,c.y0))/Math.min(b-t,c.y1-c.y0);if(o>bo){bo=o;best=r}}best?best.push(c):rows.push([c])}
-  if(!rows.length)rows.push([cs[0]]);
-  const ext=rows.map(r=>[Math.min(...r.map(c=>c.y0)),Math.max(...r.map(c=>c.y1))]),isBig=new Set(rows.flat());
-  for(const c of cs)if(!isBig.has(c)){const m=(c.y0+c.y1)/2;let b=0,bd=1e9;
-    ext.forEach((e,i)=>{let d=m<e[0]?e[0]-m:m>e[1]?m-e[1]:0;for(const k of rows[i])if(isBig.has(k)&&Math.min(k.x1,c.x1)-Math.max(k.x0,c.x0)>(c.x1-c.x0)*.5){const v=m<k.y0?k.y0-m:m>k.y1?m-k.y1:0;d=Math.min(d,v)-1}if(d<bd){bd=d;b=i}});rows[b].push(c)}
-  const out=[];
-  rows.map(r=>[med(r.map(c=>c.y0+c.y1)),r]).sort((p,q)=>p[0]-q[0]).forEach(([,r],ri)=>{
-    let gs=r.map(c=>({...c,ids:[c.id]})),ch=true;
-    while(ch){ch=false;outer:for(let i=0;i<gs.length;i++)for(let j=i+1;j<gs.length;j++){const p=gs[i],q=gs[j];if(Math.min(p.x1,q.x1)-Math.max(p.x0,q.x0)>.5*Math.min(p.x1-p.x0,q.x1-q.x0)){gs[i]={x0:Math.min(p.x0,q.x0),x1:Math.max(p.x1,q.x1),y0:Math.min(p.y0,q.y0),y1:Math.max(p.y1,q.y1),ids:[...p.ids,...q.ids]};gs.splice(j,1);ch=true;break outer}}}
-    gs.sort((p,q)=>p.x0+p.x1-q.x0-q.x1).forEach(g=>{const s=new Set(g.ids),w=g.x1-g.x0,h=g.y1-g.y0,m=new Uint8Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(s.has(lab[(y+g.y0)*W+x+g.x0]))m[y*w+x]=1;out.push({x:g.x0,y:g.y0,w,h,m,row:ri,dl:0,dr:0,dy:0})})});
+  regrow(lab,cs,mh);
+  const hh=c=>c.y1-c.y0,ww=c=>c.x1-c.x0,isBig=c=>hh(c)>mh*.42||(hh(c)>mh*.3&&ww(c)>mh*.3);
+  const big=cs.filter(isBig),small=cs.filter(c=>!isBig(c)),own=c=>v=>c.ids.includes(v);for(const c of cs)c.ids=[c.id];
+  // left and right edge of a shape's own ink between two heights
+  const span=(c,y0,y1)=>{let l=1e9,h=-1;const me=own(c);for(let y=Math.max(c.y0,y0|0);y<Math.min(c.y1,Math.ceil(y1));y++)for(let x=c.x0;x<c.x1;x++)if(me(lab[y*W+x])){if(x<l)l=x;if(x+1>h)h=x+1}return[l,h]};
+  const near=(c,q,d)=>{const me=own(q);for(let y=Math.max(q.y0,c.y0-d|0);y<Math.min(q.y1,c.y1+d);y++)for(let x=Math.max(q.x0,c.x0-d|0);x<Math.min(q.x1,c.x1+d);x++)if(me(lab[y*W+x]))return true;return false};
+  const inside=(c,q)=>{let n=0;const me=own(q);for(let y=c.y0;y<c.y1;y++){if(y<q.y0||y>=q.y1)continue;let l=0,h=0;for(let x=q.x0;x<c.x0;x++)if(me(lab[y*W+x])){l=1;break}for(let x=c.x1;x<q.x1;x++)if(me(lab[y*W+x])){h=1;break}n+=l&h}return n>=hh(c)*.6};
+  const drop=(c,q)=>{const me=own(q),m=(c.x0+c.x1)/2,a=Math.max(q.x0,m-mh*.1|0),b=Math.min(q.x1,m+mh*.1);for(let y=c.y1;y<Math.min(q.y1,c.y1+mh*.4);y++)for(let x=a;x<b;x++)if(me(lab[y*W+x]))return y-c.y1;return 1e9};
+  const over=(p,q)=>Math.min(p.x1,q.x1)-Math.max(p.x0,q.x0),eat=(q,c)=>{q.x0=Math.min(q.x0,c.x0);q.x1=Math.max(q.x1,c.x1);q.y0=Math.min(q.y0,c.y0);q.y1=Math.max(q.y1,c.y1);q.ids.push(...c.ids)};
+  // dots and accents go to the stem they sit over, not to whichever box they fall in
+  const loose=[],to=[];
+  for(const c of small){const m=(c.x0+c.x1)/2;let host=null,best=1e9;for(const q of big){let cost=1e9;
+      const up=q.y0-c.y1,dn=c.y0-q.y1;
+      if(up>-mh*.1&&up<mh*.4){const[l,h]=span(q,q.y0,q.y0+hh(q)*.25),out=Math.max(l-m,m-h,0);if(out<mh*.22)cost=Math.abs(m-(l+h)/2)+.5*Math.max(0,up)}
+      else if(dn>-mh*.05&&dn<mh*.35){const[l,h]=span(q,q.y1-hh(q)*.25,q.y1),out=Math.max(l-m,m-h,0);if(out<mh*.1)cost=Math.abs(m-(l+h)/2)+.5*Math.max(0,dn)+mh*.05}
+      else if(up<=-mh*.1&&dn<=-mh*.05&&(inside(c,q)||(over(c,q)>ww(c)*.5&&near(c,q,mh*.07))))cost=mh*.15;
+      else if(up<=-mh*.1&&dn<0){const g=drop(c,q);if(g<mh*.4)cost=mh*.05+.5*g}   // dot of a letter that is joined to a taller neighbour
+      if(cost<best){best=cost;host=q}}
+    host?to.push([host,c]):loose.push(c)}
+  const nest=[];for(const c of big)for(const q of big)if(c!=q&&ww(c)<ww(q)&&hh(c)<hh(q)&&!nest.some(z=>z[1]==c||z[0]==c)&&inside(c,q))nest.push([q,c]);
+  for(const c of big)c.top=c.y0,c.bot=c.y1;
+  for(const[q,c]of[...to,...nest])eat(q,c);
+  // : ; = are stacked marks, " is a side-by-side pair
+  for(let i=0;i<loose.length;i++)for(let j=i+1;j<loose.length;j++){const p=loose[i],q=loose[j],gap=Math.max(p.y0,q.y0)-Math.min(p.y1,q.y1),side=Math.max(p.x0,q.x0)-Math.min(p.x1,q.x1);
+    if((over(p,q)>.5*Math.min(ww(p),ww(q))&&gap<mh*.55)||(side<mh*.2&&hh(p)>ww(p)*1.4&&hh(q)>ww(q)*1.4&&Math.abs(p.y0-q.y0)<mh*.08&&Math.abs(hh(p)-hh(q))<mh*.08)){eat(p,q);loose.splice(j,1);i=-1;break}}
+  const body=big.filter(c=>!nest.some(z=>z[1]==c)).sort((p,q)=>p.top+p.bot-q.top-q.bot),rows=[];
+  for(const c of body){let best=null,bo=.45;for(const w of rows){const t=med(w.map(k=>k.top)),b=med(w.map(k=>k.bot)),o=(Math.min(b,c.bot)-Math.max(t,c.top))/Math.min(b-t,c.bot-c.top);if(o>bo){bo=o;best=w}}best?best.push(c):rows.push([c])}
+  if(!rows.length&&loose.length)rows.push([Object.assign(loose[0],{top:loose[0].y0,bot:loose.shift().y1})]);
+  const ext=rows.map(w=>[med(w.map(c=>c.top)),med(w.map(c=>c.bot))]);
+  for(const c of loose){const m=(c.y0+c.y1)/2;let b=0,bd=1e9;ext.forEach((e,i)=>{const d=m<e[0]?e[0]-m:m>e[1]?m-e[1]:0;if(d<bd){bd=d;b=i}});c.top=c.y0;c.bot=c.y1;rows[b].push(c)}
+  // order by the body of each letter, so a long tail does not move it
+  const mid=c=>{const[l,h]=span(c,c.top,c.top+(c.bot-c.top)*.6);return h<0?(c.x0+c.x1)/2:(l+h)/2},out=[];
+  rows.map((w,i)=>[ext[i][0]+ext[i][1],w]).sort((p,q)=>p[0]-q[0]).forEach(([,w],ri)=>w.map(c=>[mid(c),c]).sort((p,q)=>p[0]-q[0]).forEach(([,g])=>{const me=own(g),w=ww(g),h=hh(g),m=new Uint8Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(me(lab[(y+g.y0)*W+x+g.x0]))m[y*w+x]=1;out.push({x:g.x0,y:g.y0,w,h,m,row:ri,dl:0,dr:0,dy:0})}));
   glyphs=out}
+
+// Faint stroke ends are lighter than the main ink. Follow them outward from each letter, without letting two letters run together.
+function regrow(lab,cs,mh){
+  const h=new Uint32Array(256);let n=0;for(const v of gray)if(v>T+(255-T)*.4){h[v]++;n++}
+  let t=n/2,mid=255;for(let v=0;v<256;v++)if((t-=h[v])<=0){mid=v;break}
+  const dv=new Uint32Array(256);for(let v=0;v<256;v++)dv[Math.abs(v-mid)]+=h[v];t=n/2;let mad=0;for(let v=0;v<256;v++)if((t-=dv[v])<=0){mad=v;break}
+  const hi=Math.min(T+(mid-T)*.72,mid-Math.max(12,mad*1.48*5));if(hi<=T+4)return;
+  const ok=new Set(cs.map(c=>c.id)),dep=new Uint16Array(W*H),from=new Int32Array(W*H),qu=[],max=mh*.4;
+  for(let i=0;i<W*H;i++)if(lab[i]&&ok.has(lab[i])){const x=i%W;if((x&&!lab[i-1])||(x<W-1&&!lab[i+1])||(i>=W&&!lab[i-W])||(i<W*(H-1)&&!lab[i+W]))qu.push(i)}
+  const got=new Int32Array(W*H),far=[];for(let q=0;q<qu.length;q++){const i=qu[q],x=i%W,d=dep[i]+1;if(d>max)continue;for(const j of[x?i-1:-1,x<W-1?i+1:-1,i-W,i+W]){if(j<0||j>=W*H||lab[j]||got[j]||gray[j]>=hi)continue;got[j]=lab[i]||got[i];dep[j]=d;from[j]=i;qu.push(j);if(d>4)far.push(j)}}
+  const by=new Map(cs.map(c=>[c.id,c])),put=(j,id)=>{if(lab[j])return;lab[j]=id;const c=by.get(id),x=j%W,y=j/W|0;c.n++;c.x0=Math.min(c.x0,x);c.x1=Math.max(c.x1,x+1);c.y0=Math.min(c.y0,y);c.y1=Math.max(c.y1,y+1)};
+  for(let j of far){const id=got[j];while(!lab[j]){put(j,id);const x=j%W,y=j/W|0;for(let b=-2;b<3;b++)for(let a=-2;a<3;a++){const X=x+a,Y=y+b,k=Y*W+X;if(X>=0&&X<W&&Y>=0&&Y<H&&got[k]==id&&dep[k]<=4&&k!=from[j])put(k,id)}j=from[j]}}}
+
+/* ---------- touching letters: cut through the narrowest neck of ink (min cut) ---------- */
+// Every plausible cut through a shape, each found as the narrowest neck between "left of p" and "right of p".
+function cuts(g,cap,hard){
+  const z=Math.max(1,Math.ceil(cap/110)),w=Math.ceil(g.w/z),h=Math.ceil(g.h/z),n=w*h,m=new Uint8Array(n);cap/=z;
+  for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++)if(g.m[y*g.w+x])m[(y/z|0)*w+(x/z|0)]=1;
+  let area=0,edge=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(m[y*w+x]){area++;if(!x||!m[y*w+x-1]||x==w-1||!m[y*w+x+1]||!y||!m[(y-1)*w+x]||y==h-1||!m[(y+1)*w+x])edge++}
+  const pen=Math.max(2,2*area/Math.max(1,edge)),lim=pen*1.7+3;
+  const comp=new Int32Array(n),mx=[0],qu=new Int32Array(n),D=[1,-1,w,-w];let nc=0;
+  for(let i=0;i<n;i++)if(m[i]&&!comp[i]){nc++;let H=0,E=0,t=0;qu[E++]=i;comp[i]=nc;while(H<E){const k=qu[H++],x=k%w;t+=x;for(let d=0;d<4;d++){if((d==0&&x==w-1)||(d==1&&!x))continue;const j=k+D[d];if(j>=0&&j<n&&m[j]&&!comp[j]){comp[j]=nc;qu[E++]=j}}}mx.push(t/E)}
+  const y1=Math.ceil(h*.62),side=new Uint8Array(n),flow=new Int8Array(n*4),prev=new Int32Array(n),out=[],step=Math.max(1,cap*.045);
+  for(const gap of[.05,.13,.24])for(let p=step*2;p<w-step*2;p+=step){
+    const a=p-cap*gap,b=p+cap*gap;if(a<1||b>w-1)continue;side.fill(0);flow.fill(0);const hit=new Uint8Array(nc+1);let l=0,q=0;
+    for(let y=0;y<y1;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!m[i])continue;if(x<a){side[i]=1;hit[comp[i]]|=1;l++}else if(x>=b){side[i]=2;hit[comp[i]]|=2;q++}}
+    if(l<area*.02||q<area*.02)continue;let seen,f=0,ok=true;
+    for(;;){seen=new Uint8Array(n);let H=0,E=0,end=-1;for(let i=0;i<n;i++)if(side[i]==1){seen[i]=1;prev[i]=-1;qu[E++]=i}
+      while(H<E&&end<0){const i=qu[H++],x=i%w;for(let d=0;d<4;d++){if((d==0&&x==w-1)||(d==1&&!x))continue;const j=i+D[d];if(j<0||j>=n||!m[j]||seen[j]||flow[i*4+d]>=1)continue;seen[j]=1;prev[j]=i*4+d;if(side[j]==2){end=j;break}qu[E++]=j}}
+      if(end<0)break;if(++f>lim){ok=false;break}for(let j=end;prev[j]>=0;){const e=prev[j],i=e>>2,d=e&3;flow[e]++;flow[j*4+(d^1)]--;j=i}}
+    if(!ok)continue;
+    const L=new Uint8Array(n);let c=0;for(let i=0;i<n;i++)if(m[i]&&(hit[comp[i]]?(hit[comp[i]]==1||(hit[comp[i]]==3&&seen[i])):mx[comp[i]]<p)){L[i]=1;c++}
+    if(c<area*.03||c>area*.97)continue;out.push({L,c,f:f/pen,p})}
+  out.sort((a,b)=>a.f-b.f);const keepers=[];for(const o of out){if(keepers.length>=16)break;if(keepers.every(k=>{let d=0;for(let i=0;i<n;i++)d+=k.L[i]^o.L[i];return d>Math.max(3,area*.012)}))keepers.push(o)}
+  // letters fused along a whole side have no narrow neck, so also try straight cuts at common slants
+  if(hard){const st=[];for(const sl of[0,.21])for(let p=step*2;p<w+h*sl;p+=step){const L=new Uint8Array(n);let c=0,f=0;for(let y=0;y<h;y++){const e=p-(y)*sl;for(let x=0;x<w;x++){const i=y*w+x;if(!m[i])continue;if(x<e){L[i]=1;c++;if(x+1>=e&&x<w-1&&m[i+1])f++}}}
+      if(c<area*.03||c>area*.97)continue;st.push({L,c,f:Math.min(6,f/pen),p:p-h*sl/2})}
+    for(const o of st)if(keepers.every(k=>{let d=0;for(let i=0;i<n;i++)d+=k.L[i]^o.L[i];return d>area*.02}))keepers.push(o)}
+  keepers.sort((a,b)=>a.c-b.c);return{cs:keepers,z,w}}
+function piece(g,c,s,e){const A=s<0?null:c.cs[s].L,B=e<0?null:c.cs[e].L,m=new Uint8Array(g.w*g.h);for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++){const i=y*g.w+x,k=(y/c.z|0)*c.w+(x/c.z|0);if(g.m[i]&&!(A&&A[k])&&!(B&&!B[k]))m[i]=1}return trim({...g,m,key:0,dl:0,dr:0,dy:0})}
+const capOf=()=>glyphs.map(g=>g.h).sort((a,b)=>a-b)[Math.min(glyphs.length-1,glyphs.length*.8|0)];
+function split(g,a,b){ // best single cut, judged by the two letters expected there when they are known
+  const cap=capOf(),c=cuts(g,cap,true);let best=1e9,o=null;c.cs.forEach((k,i)=>{const p=piece(g,c,-1,i),q=piece(g,c,i,-1);if(!p||!q)return;const v=k.f*.25+(a&&b?unlike(feat(p.m,p.w,p.h,cap),letter(a))+unlike(feat(q.m,q.w,q.h,cap),letter(b)):Math.abs(k.p*c.z/g.w-.5));if(v<best){best=v;o=[p,q]}});return o}
+function union(a,b){const x=Math.min(a.x,b.x),y=Math.min(a.y,b.y),w=Math.max(a.x+a.w,b.x+b.w)-x,h=Math.max(a.y+a.h,b.y+b.h)-y,m=new Uint8Array(w*h);for(const g of[a,b])for(let j=0;j<g.h;j++)for(let i=0;i<g.w;i++)if(g.m[j*g.w+i])m[(j+g.y-y)*w+i+g.x-x]=1;return{x,y,w,h,m,row:a.row,dl:0,dr:0,dy:0}}
+
+/* ---------- when the count is off, line boxes up with the expected letters ---------- */
+const K=12,tpl=new Map();
+function feat(m,w,h,cap){const f=new Float32Array(K*K),s=Math.max(w,h),ox=(s-w)/2,oy=(s-h)/2;for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(m[y*w+x])f[((y+oy)*K/s|0)*K+((x+ox)*K/s|0)]++;
+  const b=new Float32Array(K*K);let t=0,q=0;for(let y=0;y<K;y++)for(let x=0;x<K;x++){let v=0;for(let j=-1;j<2;j++)for(let i=-1;i<2;i++)if(y+j>=0&&y+j<K&&x+i>=0&&x+i<K)v+=f[(y+j)*K+x+i]*(2-Math.abs(i))*(2-Math.abs(j));b[y*K+x]=v;t+=v}
+  t/=K*K;for(let i=0;i<b.length;i++){b[i]-=t;q+=b[i]*b[i]}q=Math.sqrt(q)||1;return{f:b.map(v=>v/q),r:Math.log(w/h),h:h/cap}}
+function letter(c){if(tpl.has(c))return tpl.get(c);const v=document.createElement('canvas');v.width=v.height=200;const x=v.getContext('2d',{willReadFrequently:true});x.font='600 100px Arial,Helvetica,sans-serif';x.fillText(c,40,130);const d=x.getImageData(0,0,200,200).data,g=trim({x:0,y:0,w:200,h:200,m:Uint8Array.from({length:40000},(_,i)=>d[i*4+3]>120?1:0)}),o=g&&feat(g.m,g.w,g.h,72);tpl.set(c,o);return o}
+const unlike=(a,b)=>{if(!a||!b)return 1;let d=0;for(let i=0;i<K*K;i++)d+=a.f[i]*b.f[i];return(1-d)+.35*Math.min(1.5,Math.abs(a.r-b.r))+.6*Math.min(1,Math.abs(a.h-b.h))};
+const mean=(F,set)=>set.reduce((t,c,j)=>t+unlike(F[j],letter(c)),0)/set.length;
+function align(sets){
+  const n=glyphs.length;if(!n)return 0;const cap=capOf(),F=g=>g?feat(g.m,g.w,g.h,cap):null,one=glyphs.map(F);
+  sets=sets.filter(v=>v.length>=n?v.length-n<=Math.max(3,v.length*.5):n-v.length<=Math.max(2,v.length*.1));if(!sets.length)return 0;
+  const chars=[...new Set(sets.flat())],idx=new Map(chars.map((c,i)=>[c,i])),M=5,R=glyphs.map((g,i)=>{const c=cuts(g,cap,Math.min(...chars.map(k=>unlike(one[i],letter(k))))>.3),r=c.cs.length,P=[];
+    for(let s=0;s<=r;s++)for(let e=s+1;e<=r+1;e++){let v=null;if(s||e<=r){const q=piece(g,c,s-1,e>r?-1:e-1);v=q&&q.h>cap*.3?F(q):null}else v=one[i];P[s*(r+2)+e]=v&&chars.map(k=>unlike(v,letter(k)))}return{c,r,P}});
+  const duo=glyphs.map((g,i)=>{const b=glyphs[i+1];if(!b||b.row!=g.row||b.x-g.x-g.w>cap*.3)return null;const u=union(g,b);return{u,f:F(u)}});
+  let win=null;for(const set of sets){const k=set.length,id=set.map(c=>idx.get(c)),C=Array.from({length:n+1},()=>new Float64Array(k+1).fill(1e9)),B=Array.from({length:n+1},()=>Array(k+1));C[0][0]=0;
+    for(let i=0;i<n;i++){const{r,P,c}=R[i],G=r+2;for(let j=0;j<k;j++){const base=C[i][j];if(base>1e8)continue;
+      let D=new Float64Array(G).fill(1e9);D[0]=0;const tr=[];
+      for(let q=1;q<=M&&j+q<=k;q++){const N=new Float64Array(G).fill(1e9),fr=new Int8Array(G);for(let e=q;e<G;e++)for(let s=q-1;s<e;s++){if(D[s]>1e8)continue;const u=P[s*G+e];if(!u||((s||e<G-1)&&u[id[j+q-1]]>.95))continue; // a cut piece has to resemble its letter
+        const v=D[s]+u[id[j+q-1]]+(s?.12+.12*c.cs[s-1].f:0);if(v<N[e]){N[e]=v;fr[e]=s}}
+        tr.push(fr);D=N;const v=base+N[G-1];if(v<C[i+1][j+q]){C[i+1][j+q]=v;const cut=[];let e=G-1;for(let a=q-1;a>=0;a--){cut.unshift([tr[a][e],e]);e=tr[a][e]}B[i+1][j+q]={i,j,cut}}}
+      if(i<n-1&&duo[i]){const v=base+unlike(duo[i].f,letter(set[j]))+.6;if(v<C[i+2][j+1]){C[i+2][j+1]=v;B[i+2][j+1]={i,j,duo:1}}}}}
+    const cost=C[n][k]/k;if(cost<1e6&&(!win||cost<win.cost))win={cost,set,B}}
+  window.__cost=win?.cost;if(!win||win.cost>.8)return 0;
+  const out=[];let i=n,j=win.set.length,ops=0;while(i||j){const o=win.B[i][j];if(o.duo){out.unshift(duo[o.i].u);ops++}else if(o.cut.length==1)out.unshift(glyphs[o.i]);else{const{c,r}=R[o.i];out.unshift(...o.cut.map(([s,e])=>piece(glyphs[o.i],c,s-1,e>r?-1:e-1)));ops+=o.cut.length-1}i=o.i;j=o.j}
+  glyphs=out;order=[...win.set];return ops}
+const sure=()=>{if(glyphs.length!=order.length)return false;const cap=capOf();return mean(glyphs.map(g=>feat(g.m,g.w,g.h,cap)),order)<.62};
+const FIXED=k=>`${k} touching or broken ${k==1?'letter':'letters'} fixed automatically. Check the labels, or press Undo to go back.`;
 function guess(){const n=glyphs.length;let p=0;for(let k=0;k<26&&2*k+1<n;k++)if(glyphs[2*k].h>glyphs[2*k+1].h*1.12)p++;
   const pair=n>=46&&p>=9;let s=pair?(n<57?4:6):n<=31?0:n<=44?2:n<=57?3:5;
   if(s==0){const h=glyphs.map(g=>g.h),t=Math.max(...h);if(h.filter(v=>v<t*.72).length>n*.35)s=1}
+  const same=SETS.map((v,i)=>[[...v[1]],i]).filter(v=>v[0].length==n);
+  if(same.length){const cap=glyphs.map(g=>g.h).sort((a,b)=>a-b)[n*.8|0],F=glyphs.map(g=>feat(g.m,g.w,g.h,cap));let b=1e9;for(const[c,i]of same){const v=c.reduce((t,k,j)=>t+unlike(F[j],letter(k)),0);if(v<b){b=v;s=i}}}
   $('preset').value=s;order=[...SETS[s][1]]}
 function trim(g){let x0=g.w,x1=-1,y0=g.h,y1=-1;for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++)if(g.m[y*g.w+x]){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
   if(x1<0)return null;const w=x1-x0+1,h=y1-y0+1,m=new Uint8Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++)m[y*w+x]=g.m[(y+y0)*g.w+x+x0];return{...g,x:g.x+x0,y:g.y+y0,w,h,m}}
@@ -222,14 +318,14 @@ function build(){
   ff.load().then(()=>{if(my!=seq)return;const old=window.__ff;document.fonts.add(ff);$('try').style.fontFamily=`${fam},'Familjen Grotesk',sans-serif`;if(old)document.fonts.delete(old);window.__ff=ff;
     const miss=[...new Set([...$('try').value])].filter(c=>c.trim()&&!made.has(c));window.__made=made;note(miss)},()=>{$('dl').disabled=true;say('One of these outlines could not be turned into a font. Try more smoothing.')})}
 const grow=()=>{const t=$('try');t.style.height='auto';t.style.height=t.scrollHeight+'px'};addEventListener('resize',grow);
-function note(miss){grow();say(miss.length?`Not in your font, so shown in a plain one: ${miss.join(' ')}`:'')}
+function note(miss){grow();say(miss.length?`Not in your font, so shown in a plain one: ${miss.join(' ')}`:tip)}
 
 /* ---------- 5. screen ---------- */
 function draw(){
   const dup=new Set(),seen=new Set();order.slice(0,glyphs.length).forEach((c,i)=>{if(seen.has(c))dup.add(i);seen.add(c)});
-  const B=$('boxes');B.textContent='';glyphs.forEach((g,i)=>{const b=document.createElement('button'),t=document.createElement('b'),c=order[i];b.className='g'+(c&&!dup.has(i)?'':' no')+(i==sel?' on':'');b.style.cssText=`left:${g.x/W*100}%;top:${g.y/H*100}%;width:${g.w/W*100}%;height:${g.h/H*100}%`;t.textContent=c||'?';b.append(t);b.setAttribute('aria-label',c?`Box ${i+1}, letter ${c}`:`Box ${i+1}, no letter`);b.onclick=()=>{sel=i;draw();$('ch').focus({preventScroll:innerWidth>860});$('ch').select()};B.append(b)});
+  const B=$('boxes');B.textContent='';glyphs.forEach((g,i)=>{const b=document.createElement('button'),t=document.createElement('b'),c=order[i];b.className='g'+(c&&!dup.has(i)?'':' no')+(i==sel?' on':'');b.style.cssText=`left:calc(${g.x/W*100}% - 4px);top:calc(${g.y/H*100}% - 4px);width:calc(${g.w/W*100}% + 8px);height:calc(${g.h/H*100}% + 8px);z-index:${i==sel?999:Math.max(1,900-Math.round(g.w*g.h/W/H*2e4))}`;if(i==sel){const v=document.createElement('canvas');v.width=g.w;v.height=g.h;v.className='own';const q=v.getContext('2d'),d=q.createImageData(g.w,g.h);g.m.forEach((o,k)=>{if(o){d.data[k*4]=31;d.data[k*4+1]=59;d.data[k*4+2]=255;d.data[k*4+3]=255}});q.putImageData(d,0,0);b.append(v)}t.textContent=c||'?';b.append(t);b.setAttribute('aria-label',c?`Box ${i+1}, letter ${c}`:`Box ${i+1}, no letter`);b.onclick=()=>{sel=i;draw();$('ch').focus({preventScroll:innerWidth>860});$('ch').select()};B.append(b)});
   const a=glyphs.length,o=order.length;$('count').textContent=!a?'No letters found':a==o?`${a} letters found, all labelled`:a>o?`${a} boxes found for ${o} characters`:`${a} boxes found, ${o} characters expected`;
-  $('pick').hidden=sel<0;if(sel>=0){$('ch').value=order[sel]||'';$('join').disabled=sel>=a-1}
+  $('fit').hidden=!a||a==o||(o>a?o-a>Math.max(3,o*.5):a-o>Math.max(2,o*.1));$('pick').hidden=sel<0;if(sel>=0){$('ch').value=order[sel]||'';$('join').disabled=sel>=a-1}
   $('undo').disabled=!hist.length;if(document.activeElement!=$('order'))$('order').value=order.join('');
   const s=SETS.findIndex(s=>s[1]==order.join(''));$('preset').value=s<0?'':s;
   $('inkO').textContent=(+$('ink').value>0?'+':'')+$('ink').value;for(const i of['speck','smooth','space','word'])$(i+'O').textContent=$(i).value}
@@ -237,12 +333,12 @@ let tm;const later=(f,ms=120)=>{clearTimeout(tm);tm=setTimeout(f,ms)};
 const all=()=>{draw();later(build,30)};
 const keep=()=>{hist.push({glyphs,order:[...order],ink:inkWas,speck:speckWas});if(hist.length>60)hist.shift()};
 let inkWas='0',speckWas='2';
-function start(img,w,h,lbl,mine){prepare(img,w,h);hist=[];sel=-1;$('ink').value=0;$('speck').value=2;inkWas='0';speckWas='2';own=mine;$('src').textContent=lbl;find();guess();all();if(!glyphs.length)say('No letters found. Move Ink darkness to the right, or try a sharper image.')}
+function start(img,w,h,lbl,mine){prepare(img,w,h);hist=[];sel=-1;$('ink').value=0;$('speck').value=2;inkWas='0';speckWas='2';own=mine;$('src').textContent=lbl;find();guess();const was={glyphs,order:[...order],ink:'0',speck:'2'},fx=sure()?0:align(SETS.filter(v=>!v[1].includes('&')).map(v=>[...v[1]]));if(fx){hist.push(was);tip=FIXED(fx)}else tip='';all();if(!glyphs.length)say('No letters found. Move Ink darkness to the right, or try a sharper image.')}
 function load(f){if(!f)return;const u=URL.createObjectURL(f),im=new Image();say('Reading the image…');im.onload=()=>{url='';start(im,im.naturalWidth,im.naturalHeight,`Reading ${f.name||'pasted image'}. Your picture stays in this browser.`,true);URL.revokeObjectURL(u)};im.onerror=()=>say('This browser can’t open that file. Save it as a JPG or PNG and try again.');im.src=u}
 $('file').onchange=e=>{load(e.target.files[0]);e.target.value=''};
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();load([...e.dataTransfer.files].find(f=>f.type.startsWith('image/')))});
 addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();load(f)}});
-for(const i of['ink','speck']){$(i).oninput=()=>{draw();later(()=>{keep();inkWas=$('ink').value;speckWas=$('speck').value;sel=-1;find();all()},250)}}
+for(const i of['ink','speck']){$(i).oninput=()=>{draw();later(()=>{keep();inkWas=$('ink').value;speckWas=$('speck').value;sel=-1;find();const fx=glyphs.length==order.length?0:align([order]);tip=fx?FIXED(fx):'';all()},250)}}
 for(const i of['smooth','space','word','name'])$(i).oninput=()=>{draw();later(build)};
 $('fill').onchange=build;
 $('try').oninput=()=>window.__made&&note([...new Set([...$('try').value])].filter(c=>c.trim()&&!window.__made.has(c)));
@@ -251,11 +347,12 @@ $('preset').onchange=e=>{if(e.target.value!==''){keep();order=[...SETS[e.target.
 $('ch').oninput=e=>{const c=[...e.target.value.trim()].pop();if(!c||e.isComposing)return;keep();while(order.length<sel)order.push('?');order[sel]=c;all();$('ch').select()};
 $('done').onclick=()=>{sel=-1;draw()};
 $('del').onclick=()=>{keep();glyphs=glyphs.filter((_,i)=>i!=sel);sel=Math.min(sel,glyphs.length-1);all()};
-$('join').onclick=()=>{keep();const a=glyphs[sel],b=glyphs[sel+1],x=Math.min(a.x,b.x),y=Math.min(a.y,b.y),w=Math.max(a.x+a.w,b.x+b.w)-x,h=Math.max(a.y+a.h,b.y+b.h)-y,m=new Uint8Array(w*h);for(const g of[a,b])for(let j=0;j<g.h;j++)for(let i=0;i<g.w;i++)if(g.m[j*g.w+i])m[(j+g.y-y)*w+i+g.x-x]=1;const c=glyphs.slice();c.splice(sel,2,{x,y,w,h,m,row:a.row,dl:0,dr:0,dy:0});glyphs=c;all()};
-$('cut').onclick=()=>{const g=glyphs[sel];let best=1e9,at=g.w>>1;for(let x=Math.ceil(g.w*.2);x<g.w*.8;x++){let n=0;for(let y=0;y<g.h;y++)n+=g.m[y*g.w+x];n+=Math.abs(x/g.w-.5)*g.h*.1;if(n<best){best=n;at=x}}
+$('join').onclick=()=>{keep();const c=glyphs.slice();c.splice(sel,2,union(c[sel],c[sel+1]));glyphs=c;tip='';all()};
+$('fit').onclick=()=>{const was={glyphs,order:[...order],ink:inkWas,speck:speckWas},k=align([order]);if(k){hist.push(was);sel=-1;tip=FIXED(k);all()}else say('No good match found. Check the characters, then use Join and Cut on the red boxes.')};
+$('cut').onclick=()=>{const g=glyphs[sel],pr=split(g,order[sel],order[sel+1]);tip='';if(pr){keep();const c=glyphs.slice();c.splice(sel,1,...pr);glyphs=c;all();return}let best=1e9,at=g.w>>1;for(let x=Math.ceil(g.w*.2);x<g.w*.8;x++){let n=0;for(let y=0;y<g.h;y++)n+=g.m[y*g.w+x];n+=Math.abs(x/g.w-.5)*g.h*.1;if(n<best){best=n;at=x}}
   const half=f=>trim({...g,m:g.m.map((v,i)=>v&&f(i%g.w)?1:0),key:0,dl:0,dr:0,dy:0}),a=half(x=>x<at),b=half(x=>x>=at);if(!a||!b)return;keep();const c=glyphs.slice();c.splice(sel,1,a,b);glyphs=c;all()};
 document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const[k,v]=b.dataset.n.split(',');keep();glyphs=glyphs.map((g,i)=>i==sel?{...g,[k]:g[k]+ +v}:g);all()});
-$('undo').onclick=()=>{const s=hist.pop();if(!s)return;glyphs=s.glyphs;order=s.order;$('ink').value=inkWas=s.ink;$('speck').value=speckWas=s.speck;T=Math.max(5,Math.min(250,auto+ +s.ink));sel=-1;$('order').blur();all()};
+$('undo').onclick=()=>{const s=hist.pop();if(!s)return;tip='';glyphs=s.glyphs;order=s.order;$('ink').value=inkWas=s.ink;$('speck').value=speckWas=s.speck;T=Math.max(5,Math.min(250,auto+ +s.ink));sel=-1;$('order').blur();all()};
 $('stage').onkeydown=e=>{if((e.key=='Delete'||e.key=='Backspace')&&sel>=0){e.preventDefault();$('del').click()}};
 $('dl').onclick=async()=>{clearTimeout(tm);build();if(!font)return;const fn=($('name').value.replace(/[^\w -]/g,'').trim()||'My Alphabet')+'.otf';if(!dls&&!window.claude){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([window.__buf],{type:'font/otf'}));a.download=fn;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3);say(`${fn} saved. Open it and choose Install.`);return}
   if(!dls){say('Downloads aren’t available in this view. Open the page on claude.ai while signed in.');return}

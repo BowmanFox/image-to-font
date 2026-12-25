@@ -22,7 +22,8 @@ Your image is processed in the browser and isn't uploaded.
 ## How it works
 
 1. Evens out shadows, then separates ink from paper with an automatic threshold.
-2. Finds connected shapes, groups them into rows, and joins dots to their letters.
+2. Finds connected shapes, follows faint stroke ends, groups shapes into rows, and joins dots to the stem they sit over.
+   If letters touch, it tries the possible cuts and keeps the set that best matches the expected alphabet.
 3. Traces outlines with marching squares, detects corners, and fits Bézier curves.
 4. Sets size, baseline and spacing from the letters, then writes the font with opentype.js.
 
@@ -30,4 +31,4 @@ Your image is processed in the browser and isn't uploaded.
 
 - One style per font, in a single color.
 - No kerning pairs.
-- Touching letters need to be cut apart by hand.
+- Touching letters are separated automatically, but where strokes truly overlap the cut is a best guess. Check those boxes.
